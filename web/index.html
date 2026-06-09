@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Heart Rate Tray</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+        background: #f4f7f9;
+        color: #172033;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        background: #edf2f6;
+      }
+
+      main {
+        width: min(920px, calc(100vw - 32px));
+        display: grid;
+        grid-template-columns: minmax(260px, 380px) 1fr;
+        gap: 24px;
+        align-items: stretch;
+      }
+
+      section {
+        background: rgba(255, 255, 255, 0.86);
+        border: 1px solid rgba(98, 116, 139, 0.22);
+        border-radius: 8px;
+        box-shadow: 0 18px 44px rgba(23, 32, 51, 0.12);
+      }
+
+      .readout {
+        padding: 28px;
+        display: grid;
+        gap: 18px;
+      }
+
+      .label {
+        color: #58677d;
+        font-size: 14px;
+        font-weight: 600;
+      }
+
+      .heart {
+        position: relative;
+        display: grid;
+        place-items: center;
+        aspect-ratio: 1;
+        border-radius: 8px;
+        background: linear-gradient(145deg, #ef4444, #b91c1c);
+        color: white;
+        animation:
+          heartbeat var(--beat-duration, 0.86s) cubic-bezier(0.2, 0.7, 0.2, 1) infinite,
+          heartGlow var(--beat-duration, 0.86s) ease-out infinite;
+        transform-origin: center;
+        overflow: hidden;
+        isolation: isolate;
+      }
+
+      .heart::before,
+      .heart::after {
+        content: "";
+        position: absolute;
+        inset: 18%;
+        border: 2px solid rgba(255, 255, 255, 0.48);
+        border-radius: 50%;
+        animation: pulseRing var(--beat-duration, 0.86s) ease-out infinite;
+        pointer-events: none;
+      }
+
+      .heart::after {
+        animation-delay: calc(var(--beat-duration, 0.86s) * 0.34);
+      }
+
+      .heart-core {
+        position: relative;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        width: 100%;
+        height: 100%;
+        animation: heartTilt calc(var(--beat-duration, 0.86s) * 2) ease-in-out infinite;
+      }
+
+      .heart-core svg {
+        width: 68%;
+        height: 68%;
+        filter: drop-shadow(0 10px 22px rgba(127, 29, 29, 0.32));
+      }
+
+      .spark {
+        position: absolute;
+        z-index: 1;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.82);
+        animation: spark var(--beat-duration, 0.86s) ease-out infinite;
+      }
+
+      .spark:nth-child(1) {
+        left: 20%;
+        top: 26%;
+      }
+
+      .spark:nth-child(2) {
+        right: 20%;
+        top: 30%;
+        animation-delay: calc(var(--beat-duration, 0.86s) * 0.18);
+      }
+
+      .spark:nth-child(3) {
+        left: 50%;
+        bottom: 21%;
+        animation-delay: calc(var(--beat-duration, 0.86s) * 0.36);
+      }
+
+      .ecg {
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        bottom: 11%;
+        z-index: 3;
+        height: 38px;
+        opacity: 0.9;
+      }
+
+      .ecg path {
+        fill: none;
+        stroke: rgba(255, 255, 255, 0.92);
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 155;
+        animation: ecgTrace var(--beat-duration, 0.86s) linear infinite;
+      }
+
+      .heart.paused,
+      .heart.paused::before,
+      .heart.paused::after,
+      .heart.paused .heart-core,
+      .heart.paused .spark,
+      .heart.paused .ecg path {
+        animation-play-state: paused;
+      }
+
+      .bpm {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+      }
+
+      #heartRate {
+        font-size: 84px;
+        line-height: 0.9;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        color: #172033;
+      }
+
+      .unit {
+        font-size: 22px;
+        color: #58677d;
+        font-weight: 700;
+      }
+
+      .panel {
+        padding: 28px;
+        display: grid;
+        gap: 18px;
+      }
+
+      .status {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding-bottom: 18px;
+        border-bottom: 1px solid rgba(98, 116, 139, 0.22);
+      }
+
+      .dot {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #94a3b8;
+      }
+
+      .dot.live {
+        background: #16a34a;
+        box-shadow: 0 0 0 7px rgba(22, 163, 74, 0.14);
+      }
+
+      dl {
+        display: grid;
+        grid-template-columns: 120px 1fr;
+        gap: 12px 18px;
+        margin: 0;
+      }
+
+      dt {
+        color: #58677d;
+        font-size: 14px;
+      }
+
+      dd {
+        margin: 0;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-weight: 650;
+      }
+
+      .error {
+        color: #b91c1c;
+      }
+
+      @keyframes heartbeat {
+        0%, 100% {
+          transform: scale(1);
+        }
+        10% {
+          transform: scale(1.06);
+        }
+        18% {
+          transform: scale(0.97);
+        }
+        30% {
+          transform: scale(1.16);
+        }
+        46% {
+          transform: scale(1);
+        }
+      }
+
+      @keyframes heartGlow {
+        0%, 100% {
+          box-shadow: 0 18px 34px rgba(185, 28, 28, 0.22);
+        }
+        30% {
+          box-shadow: 0 24px 54px rgba(220, 38, 38, 0.42);
+        }
+      }
+
+      @keyframes pulseRing {
+        0% {
+          opacity: 0;
+          transform: scale(0.55);
+        }
+        18% {
+          opacity: 0.72;
+        }
+        78%, 100% {
+          opacity: 0;
+          transform: scale(1.85);
+        }
+      }
+
+      @keyframes heartTilt {
+        0%, 100% {
+          transform: rotate(-1deg);
+        }
+        50% {
+          transform: rotate(1deg);
+        }
+      }
+
+      @keyframes spark {
+        0%, 42%, 100% {
+          opacity: 0;
+          transform: translate3d(0, 0, 0) scale(0.5);
+        }
+        18% {
+          opacity: 0.9;
+          transform: translate3d(0, -12px, 0) scale(1);
+        }
+      }
+
+      @keyframes ecgTrace {
+        0% {
+          stroke-dashoffset: 155;
+        }
+        42%, 100% {
+          stroke-dashoffset: 0;
+        }
+      }
+
+      @media (max-width: 760px) {
+        body {
+          place-items: start center;
+          padding: 20px 0;
+        }
+
+        main {
+          grid-template-columns: 1fr;
+        }
+
+        #heartRate {
+          font-size: 72px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section class="readout">
+        <div class="label">实时心率</div>
+        <div class="heart paused" aria-hidden="true">
+          <span class="spark"></span>
+          <span class="spark"></span>
+          <span class="spark"></span>
+          <div class="heart-core">
+            <svg viewBox="0 0 64 64" role="img">
+              <path
+                fill="currentColor"
+                d="M32 56S7 41.4 7 22.9C7 13.7 13.5 8 21.5 8c4.8 0 8.5 2.2 10.5 5.8C34 10.2 37.7 8 42.5 8 50.5 8 57 13.7 57 22.9 57 41.4 32 56 32 56z"
+              />
+            </svg>
+          </div>
+          <svg class="ecg" viewBox="0 0 180 44" preserveAspectRatio="none">
+            <path d="M0 25H32L43 25L54 10L68 38L80 25H108L120 18L132 25H180" />
+          </svg>
+        </div>
+        <div class="bpm">
+          <span id="heartRate">--</span>
+          <span class="unit">bpm</span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="status">
+          <div>
+            <div class="label">连接状态</div>
+            <strong id="status">starting</strong>
+          </div>
+          <span id="dot" class="dot"></span>
+        </div>
+
+        <dl>
+          <dt>设备名称</dt>
+          <dd id="deviceName">--</dd>
+          <dt>设备地址</dt>
+          <dd id="deviceAddress">--</dd>
+          <dt>最近更新</dt>
+          <dd id="lastSeen">--</dd>
+          <dt>错误</dt>
+          <dd id="error" class="error">--</dd>
+        </dl>
+      </section>
+    </main>
+
+    <script>
+      const heartRate = document.querySelector("#heartRate");
+      const heart = document.querySelector(".heart");
+      const statusText = document.querySelector("#status");
+      const deviceName = document.querySelector("#deviceName");
+      const deviceAddress = document.querySelector("#deviceAddress");
+      const lastSeen = document.querySelector("#lastSeen");
+      const errorText = document.querySelector("#error");
+      const dot = document.querySelector("#dot");
+
+      function cleanName(value) {
+        return String(value || "").replace(/\uFFFD+/g, "").replace(/\s+/g, " ").trim();
+      }
+
+      async function refresh() {
+        try {
+          const response = await fetch("/api/status", { cache: "no-store" });
+          const data = await response.json();
+          heartRate.textContent = data.heart_rate ?? "--";
+          statusText.textContent = data.status || "--";
+          deviceName.textContent = cleanName(data.device_name) || "--";
+          deviceAddress.textContent = data.device_address || "--";
+          lastSeen.textContent =
+            data.age_seconds == null ? "--" : `${data.age_seconds} 秒前`;
+          errorText.textContent = data.error || "--";
+
+          const live = data.heart_rate && data.age_seconds != null && data.age_seconds <= 10;
+          dot.classList.toggle("live", Boolean(live));
+          if (data.heart_rate) {
+            const duration = Math.max(0.38, Math.min(1.4, 60 / data.heart_rate));
+            heart.style.setProperty("--beat-duration", `${duration}s`);
+            heart.classList.toggle("paused", !live);
+          } else {
+            heart.classList.add("paused");
+          }
+        } catch (error) {
+          statusText.textContent = "dashboard disconnected";
+          errorText.textContent = String(error);
+          dot.classList.remove("live");
+        }
+      }
+
+      refresh();
+      setInterval(refresh, 3000);
+    </script>
+  </body>
+</html>
